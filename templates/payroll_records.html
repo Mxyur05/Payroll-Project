@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>Payroll Records</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='css/style.css') }}">
+
+</head>
+
+<body>
+
+<div class="sidebar">
+
+    <h2>Payroll System</h2>
+
+    <a href="/">Dashboard</a>
+    <a href="/employees">Employees</a>
+    <a href="/attendance">Attendance</a>
+    <a href="/payroll">Payroll</a>
+    <a href="/payroll/records">Payroll Records</a>
+    <a href="/logout">Logout</a>
+</div>
+
+
+<div class="main">
+
+    <h1>Payroll Records</h1>
+
+    <p class="subtitle">
+        Saved monthly payroll records
+    </p>
+
+
+    <div class="table-card">
+
+        {% if records %}
+
+        <div class="table-container">
+
+            <table>
+
+                <thead>
+
+                    <tr>
+
+                        <th>Employee ID</th>
+                        <th>Name</th>
+                        <th>Type</th>
+                        <th>Month</th>
+                        <th>Basic Pay</th>
+                        <th>OT Hours</th>
+                        <th>OT Pay</th>
+                        <th>Total Pay</th>
+
+                    </tr>
+
+                </thead>
+
+
+                <tbody>
+
+                {% for record in records %}
+
+                    <tr>
+
+                        <td>{{ record[0] }}</td>
+                        <td>{{ record[1] }}</td>
+                        <td>{{ record[2] }}</td>
+
+                        <td>
+                            {{ record[3].strftime("%Y-%m") }}
+                        </td>
+
+                        <td>
+                            ₹{{ "%.2f"|format(record[4]) }}
+                        </td>
+
+                        <td>
+                            {{ "%.2f"|format(record[5]) }}
+                        </td>
+
+                        <td>
+                            ₹{{ "%.2f"|format(record[6]) }}
+                        </td>
+
+                        <td>
+                            ₹{{ "%.2f"|format(record[7]) }}
+                        </td>
+
+                    </tr>
+
+                {% endfor %}
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+        {% else %}
+
+            <p>No payroll records found.</p>
+
+        {% endif %}
+
+    </div>
+
+</div>
+
+</body>
+
+</html>

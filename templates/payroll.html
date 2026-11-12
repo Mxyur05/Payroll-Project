@@ -10,15 +10,13 @@
 
     <title>Payroll</title>
 
-    <link rel="icon"
-      type="image/png"
-      href="{{ url_for('static', filename='images/favicon.png') }}?v=3">
     <link rel="stylesheet"
           href="{{ url_for('static', filename='css/style.css') }}">
 
 </head>
 
 <body>
+
 <div class="sidebar">
 
     <h2>Payroll System</h2>
@@ -27,8 +25,8 @@
     <a href="/employees">Employees</a>
     <a href="/attendance">Attendance</a>
     <a href="/payroll">Payroll</a>
-    <a href="/reports">Reports & Performance</a>
-    <a href="/logout" style="color: red;">Logout</a>
+    <a href="/payroll/records">Payroll Records</a>
+    <a href="/logout">Logout</a>
 </div>
 
 
@@ -81,24 +79,29 @@
     </div>
 
 
-<div class="payroll-cards">
+    <div class="cards">
 
-    <div class="card">
-        <h3>Employees</h3>
-        <p>{{ payroll_data|length }}</p>
+        <div class="card">
+
+            <h3>Employees</h3>
+
+            <p>{{ payroll_data|length }}</p>
+
+        </div>
+
+
+        <div class="card">
+
+            <h3>Total Payroll</h3>
+
+            <p>
+                ₹{{ "%.2f"|format(total_payroll) }}
+            </p>
+
+        </div>
+
     </div>
 
-    <div class="card">
-        <h3>Month Payroll</h3>
-        <p>₹{{ "%.2f"|format(total_payroll) }}</p>
-    </div>
-
-    <div class="card">
-        <h3>Combined Payroll Till Date</h3>
-        <p>₹{{ "%.2f"|format(combined_payroll) }}</p>
-    </div>
-
-</div>
 
     <div class="table-card">
 

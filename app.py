@@ -5,7 +5,6 @@ from flask import Flask, render_template, request, redirect, url_for, flash, ses
 from dotenv import load_dotenv
 import datetime
 from functools import wraps
-from zoneinfo import ZoneInfo
 
 load_dotenv()
 
@@ -513,11 +512,7 @@ def attendance():
     selected_date = request.args.get("date", "").strip()
 
     if not selected_date:
-        selected_date = str(
-            datetime.datetime.now(
-                datetime.timezone(datetime.timedelta(hours=5, minutes=30))
-            ).date()
-        )
+        selected_date = str(datetime.date.today())
 
     try:
         selected_date = datetime.datetime.strptime(
@@ -647,12 +642,8 @@ def record_attendance():
             )
             return redirect(url_for("attendance"))
 
-        india_now = datetime.datetime.now(
-            datetime.timezone(datetime.timedelta(hours=5, minutes=30))
-        )
-
-        today = india_now.date()
-        current_time = india_now.time()
+        today = datetime.date.today()
+        current_time = datetime.datetime.now().time()
 
         # Duplicate check
         cursor.execute(
@@ -872,16 +863,6 @@ def payroll():
 
         payroll_data = []
         total_payroll = 0
-        
-        # Combined payroll of all saved payroll records till date
-        cursor.execute(
-            """
-            SELECT COALESCE(SUM(total_pay), 0)
-            FROM payroll
-            """
-        )
-        
-        combined_payroll = cursor.fetchone()[0]
 
         for employee in employees_data:
 
@@ -900,7 +881,6 @@ def payroll():
                 """,
                 (emp_id, start_date, end_date)
             )
-            
 
             records = cursor.fetchall()
 
@@ -953,8 +933,7 @@ def payroll():
             "payroll.html",
             month=month,
             payroll_data=payroll_data,
-            total_payroll=total_payroll,
-            combined_payroll=combined_payroll
+            total_payroll=total_payroll
         )
 
     except mysql.connector.Error as e:
@@ -1123,13 +1102,13 @@ def save_payroll(emp_id, month):
 
 
 @app.route("/payroll/records")
-@login_required
 def payroll_records():
 
     conn = None
     cursor = None
 
     try:
+
         conn = get_connection()
         cursor = conn.cursor()
 
@@ -1153,27 +1132,18 @@ def payroll_records():
 
         records = cursor.fetchall()
 
-        # Calculate total payroll
-        cursor.execute(
-            """
-            SELECT COALESCE(SUM(total_pay), 0)
-            FROM payroll
-            """
-        )
-
-        total_payroll = cursor.fetchone()[0]
-
         return render_template(
             "payroll_records.html",
-            records=records,
-            total_payroll=total_payroll
+            records=records
         )
 
     except mysql.connector.Error as e:
+
         return f"Database error: {e}"
 
     finally:
         close_db(conn, cursor)
+
 
 @app.route("/payslip/<emp_id>/<month>")
 def payslip_page(emp_id, month):
@@ -1336,234 +1306,6 @@ def login():
 
     return render_template("login.html")
 
-
-# ---------------------------------------------------------
-# REPORTS & EMPLOYEE PERFORMANCE
-# ---------------------------------------------------------
-
-@app.route("/reports")
-@login_required
-def reports():
-
-    month = request.args.get(
-        "month",
-        datetime.date.today().strftime("%Y-%m")
-    ).strip()
-
-    try:
-        year, month_number = map(int, month.split("-"))
-
-        start_date = datetime.date(
-            year,
-            month_number,
-            1
-        )
-
-        if month_number == 12:
-            end_date = datetime.date(
-                year + 1,
-                1,
-                1
-            )
-        else:
-            end_date = datetime.date(
-                year,
-                month_number + 1,
-                1
-            )
-
-    except ValueError:
-        flash("Invalid month. Use YYYY-MM.", "error")
-        return redirect(url_for("reports"))
-
-    conn = None
-    cursor = None
-
-    try:
-        conn = get_connection()
-        cursor = conn.cursor(dictionary=True)
-
-        # -------------------------------------------------
-        # SUMMARY COUNTS
-        # -------------------------------------------------
-
-        cursor.execute(
-            "SELECT COUNT(*) AS total_employees FROM employees"
-        )
-        total_employees = cursor.fetchone()["total_employees"]
-
-        cursor.execute(
-            """
-            SELECT COUNT(*) AS active_employees
-            FROM employees
-            WHERE status = 'Active'
-            """
-        )
-        active_employees = cursor.fetchone()["active_employees"]
-
-        cursor.execute(
-            """
-            SELECT COUNT(*) AS attendance_records
-            FROM attendance
-            WHERE date >= %s
-              AND date < %s
-            """,
-            (start_date, end_date)
-        )
-        attendance_records = cursor.fetchone()["attendance_records"]
-
-        cursor.execute(
-            """
-            SELECT COUNT(*) AS payroll_records
-            FROM payroll
-            WHERE payroll_month = %s
-            """,
-            (start_date,)
-        )
-        payroll_records = cursor.fetchone()["payroll_records"]
-
-        cursor.execute(
-            """
-            SELECT COALESCE(SUM(total_pay), 0) AS total_payroll
-            FROM payroll
-            WHERE payroll_month = %s
-            """,
-            (start_date,)
-        )
-        total_payroll = cursor.fetchone()["total_payroll"]
-
-        # -------------------------------------------------
-        # EMPLOYEE PERFORMANCE
-        # -------------------------------------------------
-
-        cursor.execute(
-            """
-            SELECT
-                e.emp_id,
-                e.name,
-                e.type,
-                e.status,
-
-                COALESCE(a.present_days, 0) AS present_days,
-                COALESCE(a.absent_days, 0) AS absent_days,
-                COALESCE(a.total_hours, 0) AS total_hours,
-                COALESCE(a.overtime_hours, 0) AS overtime_hours,
-
-                COALESCE(p.total_pay, 0) AS total_pay
-
-            FROM employees e
-
-            LEFT JOIN
-            (
-                SELECT
-                    emp_id,
-
-                    SUM(
-                        CASE
-                            WHEN status = 'Present'
-                            THEN 1
-                            ELSE 0
-                        END
-                    ) AS present_days,
-
-                    SUM(
-                        CASE
-                            WHEN status = 'Absent'
-                            THEN 1
-                            ELSE 0
-                        END
-                    ) AS absent_days,
-
-                    COALESCE(
-                        SUM(
-                            CASE
-                                WHEN status = 'Present'
-                                THEN hours
-                                ELSE 0
-                            END
-                        ),
-                        0
-                    ) AS total_hours,
-
-                    COALESCE(
-                        SUM(
-                            CASE
-                                WHEN status = 'Present'
-                                     AND hours > 8
-                                THEN hours - 8
-                                ELSE 0
-                            END
-                        ),
-                        0
-                    ) AS overtime_hours
-
-                FROM attendance
-
-                WHERE date >= %s
-                  AND date < %s
-
-                GROUP BY emp_id
-
-            ) a
-
-            ON e.emp_id = a.emp_id
-
-            LEFT JOIN payroll p
-
-            ON e.emp_id = p.emp_id
-            AND p.payroll_month = %s
-
-            ORDER BY e.emp_id
-            """,
-            (start_date, end_date, start_date)
-        )
-
-        performance_data = cursor.fetchall()
-
-        # -------------------------------------------------
-        # PERFORMANCE PERCENTAGE BASED ON WORKING HOURS
-        # -------------------------------------------------
-
-        EXPECTED_HOURS_PER_MONTH = 200
-
-        for employee in performance_data:
-
-            total_hours = float(employee["total_hours"])
-
-            if EXPECTED_HOURS_PER_MONTH > 0:
-                performance_percentage = (
-                    total_hours / EXPECTED_HOURS_PER_MONTH
-                ) * 100
-            else:
-                performance_percentage = 0
-
-            # Keep performance between 0% and 100%
-            performance_percentage = min(performance_percentage, 100)
-
-            employee["attendance_percentage"] = round(
-                performance_percentage,
-                2
-            )
-
-        return render_template(
-            "reports.html",
-            month=month,
-            total_employees=total_employees,
-            active_employees=active_employees,
-            attendance_records=attendance_records,
-            payroll_records=payroll_records,
-            total_payroll=total_payroll,
-            performance_data=performance_data
-        )
-
-    except mysql.connector.Error as e:
-
-        print("Database Error:", e)
-
-        return f"Database error: {e}"
-
-    finally:
-        close_db(conn, cursor)
 
 @app.route("/logout")
 def logout():
