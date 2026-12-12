@@ -91,7 +91,6 @@ Deployed on Render with Aiven MySQL:
 
 ## Links
 - GitHub: https://github.com/Mxyur05/Payroll-Project
-- Live application: https://payroll-project-1-rxb1.onrender.com
 
 ## Security Notes
 - Keep `.env` out of version control and never commit database passwords, secret keys, or connection strings.
