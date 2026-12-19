@@ -1,3 +1,7 @@
+
+
+https://github.com/user-attachments/assets/b1c5bd13-439d-449b-875f-d2d77c5577de
+
 ﻿# Employee Attendance & Payroll Management System
 
 A web-based application for managing employee records, recording daily attendance, processing payroll, and reviewing reports.
